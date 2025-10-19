@@ -4,7 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Skill Seeker automatically converts any documentation website into a Claude AI skill. It scrapes documentation, organizes content, extracts code patterns, and packages everything into an uploadable `.zip` file for Claude.
+Skill Seeker is a toolkit with two specialized tools for creating Claude AI skills:
+
+1. **`doc_scraper.py`** - Converts documentation websites into Claude skills by scraping HTML
+2. **`openapi_to_skill.py`** - Converts OpenAPI/Swagger specs into API reference skills
+
+Both tools organize content, extract patterns, and package everything into uploadable `.zip` files for Claude.
 
 ## Prerequisites
 
@@ -21,9 +26,60 @@ pip3 install anthropic
 export ANTHROPIC_API_KEY=sk-ant-...
 ```
 
+## Tool Selection Guide
+
+**Use `openapi_to_skill.py` when:**
+- You have an OpenAPI/Swagger specification (swagger.json or openapi.json)
+- You need to document a REST API
+- The documentation is JavaScript-rendered (Swagger UI, Redoc, etc.)
+- Speed is important (3 seconds vs 20-40 minutes)
+
+**Use `doc_scraper.py` when:**
+- You have narrative documentation (tutorials, guides, concepts)
+- The site has static HTML content
+- You need to scrape framework/library documentation (React, Vue, Godot, etc.)
+
 ## Core Commands
 
-### Quick Start - Use a Preset
+### OpenAPI/Swagger API Documentation (NEW!)
+
+```bash
+# 1. Install dependencies
+pip3 install requests
+
+# 2. Convert OpenAPI spec to skill
+python3 openapi_to_skill.py \
+  --url https://api.example.com/swagger.json \
+  --name myapi \
+  --description "My API for doing things"
+
+# From local file
+python3 openapi_to_skill.py --file swagger.json --name myapi
+
+# Interactive mode
+python3 openapi_to_skill.py --interactive
+
+# 3. Package the skill
+python3 package_skill.py output/myapi/
+
+# Result: myapi.zip ready to upload (Time: ~3 seconds)
+```
+
+**Real Example:**
+```bash
+# Servosity API with 317 endpoints
+python3 openapi_to_skill.py \
+  --url https://api.servosity.com/swagger.json \
+  --name servosity \
+  --description "Servosity backup and disaster recovery API"
+
+python3 package_skill.py output/servosity/
+# ✅ Generated in 3 seconds with 33 resource files
+```
+
+### Documentation Website Scraping
+
+#### Quick Start - Use a Preset
 
 ```bash
 # Scrape and build with a preset configuration
@@ -148,47 +204,95 @@ python3 estimate_pages.py configs/vue.json --max-discovery 2000
 
 ```
 Skill_Seekers/
-├── doc_scraper.py              # Main tool (single-file, ~790 lines)
-├── estimate_pages.py           # Page count estimator (fast, no data)
-├── enhance_skill.py            # AI enhancement (API-based)
-├── enhance_skill_local.py      # AI enhancement (LOCAL, no API)
-├── package_skill.py            # Skill packager
-├── run_tests.py                # Test runner (71 tests)
+├── doc_scraper.py              # Documentation scraper (~956 lines)
+├── openapi_to_skill.py         # OpenAPI/Swagger converter (~500 lines) ⭐ NEW!
+├── estimate_pages.py           # Page count estimator (~258 lines)
+├── enhance_skill.py            # AI enhancement API-based (~292 lines)
+├── enhance_skill_local.py      # AI enhancement LOCAL (~244 lines)
+├── package_skill.py            # Skill packager (~78 lines)
+├── run_tests.py                # Test runner with 71 tests (~229 lines)
+├── tests/                      # Test suite
+│   ├── test_config_validation.py   # Config validation tests
+│   ├── test_scraper_features.py    # Scraper feature tests
+│   └── test_integration.py         # Integration tests
 ├── configs/                    # Preset configurations
 │   ├── godot.json
 │   ├── react.json
 │   ├── vue.json
 │   ├── django.json
 │   ├── fastapi.json
+│   ├── kubernetes.json
 │   └── steam-economy-complete.json
 ├── docs/                       # Documentation
 │   ├── CLAUDE.md               # Detailed technical architecture
 │   ├── ENHANCEMENT.md          # Enhancement guide
-│   └── UPLOAD_GUIDE.md         # How to upload skills
+│   ├── UPLOAD_GUIDE.md         # How to upload skills
+│   ├── USAGE.md                # Usage guide
+│   └── TESTING.md              # Testing guide
 └── output/                     # Generated output (git-ignored)
-    ├── {name}_data/            # Scraped raw data (cached)
+    ├── {name}_data/            # Scraped raw data (cached, doc_scraper only)
     │   ├── pages/*.json        # Individual page data
     │   └── summary.json        # Scraping summary
     └── {name}/                 # Built skill directory
         ├── SKILL.md            # Main skill file
         ├── SKILL.md.backup     # Backup (if enhanced)
         ├── references/         # Categorized documentation
-        │   ├── index.md
-        │   ├── getting_started.md
-        │   ├── api.md
+        │   ├── index.md        # All endpoints or pages
+        │   ├── authentication.md  # Auth guide (OpenAPI)
+        │   ├── users.md        # Resource files (OpenAPI)
+        │   ├── getting_started.md # Category files (doc_scraper)
         │   └── ...
         ├── scripts/            # Empty (user scripts)
         └── assets/             # Empty (user assets)
 ```
 
-### Data Flow
+### Data Flow - OpenAPI Converter (NEW!)
 
-1. **Scrape Phase** (`scrape_all()` in doc_scraper.py:228-251):
+1. **Fetch Phase** (`load_spec_from_url()` in openapi_to_skill.py):
+   - Input: URL to swagger.json or openapi.json
+   - Process: Single HTTP GET request
+   - Output: Parsed JSON spec in memory
+
+2. **Parse Phase** (`__init__()` in OpenAPIToSkillConverter):
+   - Input: OpenAPI/Swagger JSON
+   - Process: Extract metadata (title, version, base URL, auth schemes)
+   - Output: Structured spec data
+
+3. **Group Phase** (`group_by_resource()` in openapi_to_skill.py):
+   - Input: All paths from spec
+   - Process: Group endpoints by resource (first path segment)
+   - Output: Dictionary mapping resources to endpoints
+   - Example: `/backups/`, `/backups/{id}/` → "backups" resource
+
+4. **Generate Phase** (`convert()` in openapi_to_skill.py):
+   - Input: Grouped endpoints
+   - Process: Generate markdown files for each resource
+   - Output:
+     - `references/{resource}.md` - One file per resource
+     - `references/index.md` - All endpoints listed
+     - `references/authentication.md` - Auth guide
+     - `SKILL.md` - API overview with quick reference
+
+5. **Package Phase** (package_skill.py):
+   - Input: Skill directory
+   - Process: Zip all files
+   - Output: `{name}.zip`
+
+**Key Differences from doc_scraper.py:**
+- ✅ No caching (single request, fast rebuild)
+- ✅ No scraping loop (one JSON file)
+- ✅ No enhancement needed (complete from spec)
+- ✅ Resource-based organization vs topic-based
+- ✅ Auto-generated curl examples
+
+### Data Flow - Documentation Scraper
+
+1. **Scrape Phase** (`scrape_all()` in doc_scraper.py:230):
    - Input: Config JSON (name, base_url, selectors, url_patterns, categories)
-   - Process: BFS traversal from base_url, respecting include/exclude patterns
+   - Process: BFS traversal from base_url or start_urls, respecting include/exclude patterns
    - Output: `output/{name}_data/pages/*.json` + `summary.json`
 
-2. **Build Phase** (`build_skill()` in doc_scraper.py:561-601):
+2. **Build Phase** (`build_skill()` in doc_scraper.py:600):
    - Input: Scraped JSON data from `output/{name}_data/`
    - Process: Load pages → Smart categorize → Extract patterns → Generate references
    - Output: `output/{name}/SKILL.md` + `output/{name}/references/*.md`
@@ -234,7 +338,8 @@ Config files (`configs/*.json`) define scraping behavior:
 **Config Parameters:**
 - `name`: Skill identifier (output directory name)
 - `description`: When Claude should use this skill
-- `base_url`: Starting URL for scraping
+- `base_url`: Starting URL for scraping (used for URL validation)
+- `start_urls` (optional): Array of specific starting URLs to scrape from. If not provided, uses `base_url`
 - `selectors.main_content`: CSS selector for main content (common: `article`, `main`, `div[role="main"]`)
 - `selectors.title`: CSS selector for page title
 - `selectors.code_blocks`: CSS selector for code samples
@@ -247,19 +352,19 @@ Config files (`configs/*.json`) define scraping behavior:
 ## Key Features & Implementation
 
 ### Auto-Detect Existing Data
-Tool checks for `output/{name}_data/` and prompts to reuse, avoiding re-scraping (check_existing_data() in doc_scraper.py:653-660).
+Tool checks for `output/{name}_data/` and prompts to reuse, avoiding re-scraping.
 
 ### Language Detection
 Detects code languages from:
 1. CSS class attributes (`language-*`, `lang-*`)
 2. Heuristics (keywords like `def`, `const`, `func`, etc.)
 
-See: `detect_language()` in doc_scraper.py:135-165
+See: `detect_language()` in doc_scraper.py:137
 
 ### Pattern Extraction
 Looks for "Example:", "Pattern:", "Usage:" markers in content and extracts following code blocks (up to 5 per page).
 
-See: `extract_patterns()` in doc_scraper.py:167-183
+See: `extract_patterns()` in doc_scraper.py:169
 
 ### Smart Categorization
 - Scores pages against category keywords (3 points for URL match, 2 for title, 1 for content)
@@ -267,7 +372,7 @@ See: `extract_patterns()` in doc_scraper.py:167-183
 - Auto-infers categories from URL segments if none provided
 - Falls back to "other" category
 
-See: `smart_categorize()` and `infer_categories()` in doc_scraper.py:282-351
+See: `smart_categorize()` and `infer_categories()` in doc_scraper.py:321 and doc_scraper.py:364
 
 ### Enhanced SKILL.md Generation
 Generated with:
@@ -276,7 +381,7 @@ Generated with:
 - Common pattern section
 - Category file listings
 
-See: `create_enhanced_skill_md()` in doc_scraper.py:426-542
+See: `create_enhanced_skill_md()` in doc_scraper.py:465
 
 ## Common Workflows
 
@@ -347,7 +452,44 @@ nano configs/myframework.json
 python3 doc_scraper.py --config configs/myframework.json
 ```
 
-## Testing & Verification
+## Testing
+
+### Running Tests
+
+```bash
+# Run all tests (71 tests total)
+python3 run_tests.py
+
+# Run with verbose output
+python3 run_tests.py --verbose
+
+# Run specific test suite
+python3 run_tests.py --suite config      # Config validation tests
+python3 run_tests.py --suite features    # Scraper feature tests
+python3 run_tests.py --suite integration # Integration tests
+
+# List all available tests
+python3 run_tests.py --list
+
+# Stop on first failure
+python3 run_tests.py --failfast
+
+# Quiet mode (minimal output)
+python3 run_tests.py --quiet
+```
+
+**Test Suites:**
+- `test_config_validation.py`: Tests for config file validation, URL patterns, selectors
+- `test_scraper_features.py`: Tests for content extraction, language detection, categorization
+- `test_integration.py`: End-to-end workflow tests
+
+**Test Output:**
+- Colored output with ✓/✗ indicators
+- Summary with success rate
+- Breakdown by test category
+- Exit code 0 if all tests pass, 1 otherwise
+
+### Verification
 
 ### Finding the Right CSS Selectors
 
@@ -461,16 +603,33 @@ The correct command uses the local `package_skill.py` in the repository root.
 
 ## Key Code Locations
 
-- **URL validation**: `is_valid_url()` doc_scraper.py:49-64
-- **Content extraction**: `extract_content()` doc_scraper.py:66-133
-- **Language detection**: `detect_language()` doc_scraper.py:135-165
-- **Pattern extraction**: `extract_patterns()` doc_scraper.py:167-183
-- **Smart categorization**: `smart_categorize()` doc_scraper.py:282-323
-- **Category inference**: `infer_categories()` doc_scraper.py:325-351
-- **Quick reference generation**: `generate_quick_reference()` doc_scraper.py:353-372
-- **SKILL.md generation**: `create_enhanced_skill_md()` doc_scraper.py:426-542
-- **Scraping loop**: `scrape_all()` doc_scraper.py:228-251
-- **Main workflow**: `main()` doc_scraper.py:663-789
+### openapi_to_skill.py (NEW!)
+- **Load spec**: `load_spec_from_url()` openapi_to_skill.py:448
+- **Parse OpenAPI**: `__init__()` openapi_to_skill.py:29
+- **Base URL extraction**: `_get_base_url()` openapi_to_skill.py:55
+- **Security parsing**: `_parse_security()` openapi_to_skill.py:69
+- **Resource extraction**: `_extract_resource_name()` openapi_to_skill.py:88
+- **Endpoint grouping**: `group_by_resource()` openapi_to_skill.py:99
+- **Parameter formatting**: `_format_parameter()` openapi_to_skill.py:120
+- **Curl example generation**: `_generate_curl_example()` openapi_to_skill.py:135
+- **Resource file generation**: `generate_resource_file()` openapi_to_skill.py:181
+- **Index generation**: `generate_index()` openapi_to_skill.py:274
+- **Auth guide generation**: `generate_authentication_guide()` openapi_to_skill.py:295
+- **SKILL.md generation**: `generate_skill_md()` openapi_to_skill.py:327
+- **Main workflow**: `convert()` openapi_to_skill.py:405
+
+### doc_scraper.py
+- **URL validation**: `is_valid_url()` doc_scraper.py:51
+- **Content extraction**: `extract_content()` doc_scraper.py:68
+- **Language detection**: `detect_language()` doc_scraper.py:137
+- **Pattern extraction**: `extract_patterns()` doc_scraper.py:169
+- **Scraping loop**: `scrape_all()` doc_scraper.py:230
+- **Smart categorization**: `smart_categorize()` doc_scraper.py:321
+- **Category inference**: `infer_categories()` doc_scraper.py:364
+- **Quick reference generation**: `generate_quick_reference()` doc_scraper.py:392
+- **SKILL.md generation**: `create_enhanced_skill_md()` doc_scraper.py:465
+- **Build skill**: `build_skill()` doc_scraper.py:600
+- **Main workflow**: `main()` doc_scraper.py:810
 
 ## Enhancement Details
 
@@ -500,6 +659,15 @@ The correct command uses the local `package_skill.py` in the repository root.
 
 ## Performance
 
+### OpenAPI Converter
+| Task | Time | Notes |
+|------|------|-------|
+| Convert OpenAPI | ~3 sec | Single HTTP request |
+| Generate docs | <1 sec | All endpoints |
+| Packaging | 5-10 sec | Final zip |
+| **Total** | **~10 sec** | 300+ endpoints |
+
+### Documentation Scraper
 | Task | Time | Notes |
 |------|------|-------|
 | Scraping | 15-45 min | First time only |
@@ -520,9 +688,44 @@ The correct command uses the local `package_skill.py` in the repository root.
 
 ## Notes for Claude Code
 
-- This is a Python-based documentation scraper
-- Single-file design (`doc_scraper.py` ~790 lines)
-- No build system, no tests, minimal dependencies
-- Output is cached and reusable
-- Enhancement is optional but highly recommended
-- All scraped data stored in `output/` (git-ignored)
+- This repository contains **two specialized tools**:
+  - `doc_scraper.py` - For documentation websites (~956 lines)
+  - `openapi_to_skill.py` - For OpenAPI/Swagger APIs (~500 lines) ⭐ NEW!
+- Single-file designs for portability
+- Minimal dependencies (requests, beautifulsoup4, optional: anthropic)
+- Comprehensive test suite (71 tests) - run with `python3 run_tests.py`
+- Output is cached and reusable in `output/` (git-ignored)
+- Enhancement is optional for doc_scraper, not needed for openapi_to_skill
+- Virtual environment located in `venv/` (git-ignored)
+
+## Troubleshooting - OpenAPI Issues
+
+### JavaScript-Rendered Swagger UI
+**Problem:** Documentation site (e.g., `/docs/`) shows Swagger UI but scraping extracts nothing
+
+**Solution:** Use `openapi_to_skill.py` instead of `doc_scraper.py`
+- Swagger UIs are SPAs that render via JavaScript
+- BeautifulSoup can't execute JavaScript
+- The swagger.json/openapi.json is the source of truth
+- Find the spec URL (usually `/swagger.json`, `/openapi.json`, or `/docs/swagger.json`)
+
+**Example:**
+```bash
+# ❌ This won't work (JavaScript-rendered):
+python3 doc_scraper.py --url https://api.example.com/docs/
+
+# ✅ This works (fetches swagger.json directly):
+python3 openapi_to_skill.py --url https://api.example.com/swagger.json --name myapi
+```
+
+### Finding the OpenAPI Spec URL
+Try these common paths:
+- `https://api.example.com/swagger.json`
+- `https://api.example.com/openapi.json`
+- `https://api.example.com/docs/swagger.json`
+- `https://api.example.com/api/v1/swagger.json`
+
+Or check the Swagger UI page source for the spec URL:
+```bash
+curl https://api.example.com/docs/ | grep -i swagger | grep -i url
+```

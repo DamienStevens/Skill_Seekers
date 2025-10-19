@@ -3,18 +3,29 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.7+](https://img.shields.io/badge/python-3.7+-blue.svg)](https://www.python.org/downloads/)
 
-**Automatically convert any documentation website into a Claude AI skill in minutes.**
+**Automatically convert documentation websites and OpenAPI specs into Claude AI skills in minutes.**
 
 ## What is Skill Seeker?
 
-Skill Seeker is an automated tool that transforms any documentation website into a production-ready [Claude AI skill](https://claude.ai). Instead of manually reading and summarizing documentation, Skill Seeker:
+Skill Seeker is an automated toolkit that transforms documentation and APIs into production-ready [Claude AI skills](https://claude.ai). Two specialized tools for different use cases:
+
+### 📚 Documentation Scraper (`doc_scraper.py`)
+For narrative documentation (tutorials, guides, frameworks):
 
 1. **Scrapes** documentation websites automatically
 2. **Organizes** content into categorized reference files
 3. **Enhances** with AI to extract best examples and key concepts
 4. **Packages** everything into an uploadable `.zip` file for Claude
 
-**Result:** Get comprehensive Claude skills for any framework, API, or tool in 20-40 minutes instead of hours of manual work.
+### 🔌 OpenAPI Converter (`openapi_to_skill.py`)
+For REST APIs with OpenAPI/Swagger specifications:
+
+1. **Fetches** swagger.json or openapi.json directly
+2. **Parses** all endpoints with parameters and schemas
+3. **Organizes** by resource type (backups, users, etc.)
+4. **Generates** complete API documentation with curl examples
+
+**Result:** Get comprehensive Claude skills for any framework, API, or tool in seconds to minutes instead of hours of manual work.
 
 ## Why Use This?
 
@@ -22,9 +33,12 @@ Skill Seeker is an automated tool that transforms any documentation website into
 - 🎮 **For Game Devs**: Generate skills for game engines (Godot, Unity documentation, etc.)
 - 🔧 **For Teams**: Create internal documentation skills for your company's APIs
 - 📚 **For Learners**: Build comprehensive reference skills for technologies you're learning
+- 🔌 **For API Users**: Convert any OpenAPI/Swagger spec into a complete API reference skill
+- 🏢 **For SaaS**: Document your REST APIs for Claude in seconds
 
 ## Key Features
 
+### Documentation Scraper
 ✅ **Universal Scraper** - Works with ANY documentation website
 ✅ **AI-Powered Enhancement** - Transforms basic templates into comprehensive guides
 ✅ **8 Ready-to-Use Presets** - Godot, React, Vue, Django, FastAPI, and more
@@ -33,7 +47,17 @@ Skill Seeker is an automated tool that transforms any documentation website into
 ✅ **No API Costs** - FREE local enhancement using Claude Code Max
 ✅ **Caching System** - Scrape once, rebuild instantly
 
-## Quick Example
+### OpenAPI Converter (NEW!)
+✅ **Lightning Fast** - Convert 300+ endpoints in 3 seconds
+✅ **Complete Documentation** - Every endpoint with parameters, examples, schemas
+✅ **Smart Organization** - Groups endpoints by resource type
+✅ **Auto-Generated Examples** - Working curl commands for every endpoint
+✅ **OpenAPI 2.0 & 3.0** - Supports both Swagger and OpenAPI formats
+✅ **Zero Dependencies** - Only uses Python standard library + requests
+
+## Quick Examples
+
+### Documentation Website → Skill
 
 ```bash
 # Install dependencies (2 pip packages)
@@ -46,6 +70,21 @@ python3 doc_scraper.py --config configs/react.json --enhance-local
 ```
 
 **Time:** ~25 minutes | **Quality:** Production-ready | **Cost:** Free
+
+### OpenAPI/Swagger → API Skill
+
+```bash
+# Install requests
+pip3 install requests
+
+# Convert any OpenAPI spec to a skill
+python3 openapi_to_skill.py --url https://api.example.com/swagger.json --name myapi
+
+# Package and upload
+python3 package_skill.py output/myapi/
+```
+
+**Time:** ~3 seconds | **Endpoints:** Unlimited | **Cost:** Free
 
 ## How It Works
 
@@ -103,12 +142,90 @@ python3 doc_scraper.py \
   --description "React framework for UIs"
 ```
 
+## 🔌 OpenAPI/Swagger APIs
+
+### Quick Start with OpenAPI
+
+```bash
+# From URL
+python3 openapi_to_skill.py \
+  --url https://api.example.com/swagger.json \
+  --name myapi \
+  --description "My API for doing things"
+
+# From local file
+python3 openapi_to_skill.py \
+  --file swagger.json \
+  --name myapi
+
+# Interactive mode
+python3 openapi_to_skill.py --interactive
+
+# Package the result
+python3 package_skill.py output/myapi/
+```
+
+### What Gets Generated
+
+```
+output/myapi/
+├── SKILL.md                    # API overview with quick reference
+├── references/
+│   ├── index.md               # All endpoints organized
+│   ├── authentication.md      # Auth guide with examples
+│   ├── users.md              # User resource endpoints
+│   ├── orders.md             # Order resource endpoints
+│   └── ... (one file per resource)
+```
+
+### Real Example: 317 Endpoint API
+
+```bash
+# Convert Servosity backup API
+python3 openapi_to_skill.py \
+  --url https://api.servosity.com/swagger.json \
+  --name servosity \
+  --description "Servosity backup and DR API"
+
+# Result:
+# ✅ 317 endpoints documented
+# ✅ 33 resource files created
+# ✅ Authentication guide
+# ✅ Working curl examples for every endpoint
+# ⏱️  Time: 3 seconds
+```
+
+### Features
+
+**Each endpoint includes:**
+- HTTP method and path
+- Summary and description
+- All parameters (path, query, header, body)
+- Request/response schemas
+- Working curl example with authentication
+
+**Smart organization:**
+- Groups endpoints by resource (users/, orders/, backups/)
+- 15-20 well-organized files instead of 300+ individual files
+- Easy for Claude to navigate and search
+
+**Why OpenAPI is better than scraping for APIs:**
+- ✅ JavaScript-rendered Swagger UIs work perfectly
+- ✅ Get all endpoints in one request (not 300+)
+- ✅ Complete schema information
+- ✅ Accurate parameter types and requirements
+- ✅ 100x faster (3 seconds vs 30+ minutes)
+
 ## 📁 Simple Structure
 
 ```
-doc-to-skill/
-├── doc_scraper.py          # Main scraping tool
-├── enhance_skill.py        # Optional: AI-powered SKILL.md enhancement
+Skill_Seekers/
+├── doc_scraper.py          # Documentation website scraper
+├── openapi_to_skill.py     # OpenAPI/Swagger converter (NEW!)
+├── enhance_skill.py        # AI-powered enhancement (API)
+├── enhance_skill_local.py  # AI-powered enhancement (LOCAL)
+├── package_skill.py        # Packages skills into .zip
+├── estimate_pages.py       # Estimates page count
 ├── configs/                # Preset configurations
 │   ├── godot.json         # Godot Engine
 │   ├── react.json         # React
@@ -116,8 +233,9 @@ doc-to-skill/
 │   ├── django.json        # Django
 │   └── fastapi.json       # FastAPI
 └── output/                 # All output (auto-created)
-    ├── godot_data/        # Scraped data
-    └── godot/             # Built skill
+    ├── godot_data/        # Scraped data (cached)
+    ├── godot/             # Built skill
+    └── godot.zip          # Packaged skill
 ```
 
 ## ✨ Features

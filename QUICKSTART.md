@@ -1,14 +1,74 @@
 # Quick Start Guide
 
-## 🚀 3 Steps to Create a Skill
+## 🚀 Choose Your Path
 
-### Step 1: Install Dependencies
+### Path 1: Documentation Website → Skill
+For frameworks, libraries, game engines (React, Vue, Godot, etc.)
+**Time:** 20-40 minutes | **Tool:** `doc_scraper.py`
+
+### Path 2: OpenAPI/Swagger → API Skill (NEW!)
+For REST APIs with OpenAPI specs (most modern APIs)
+**Time:** 3 seconds | **Tool:** `openapi_to_skill.py`
+
+---
+
+## 🔌 Path 1: OpenAPI/Swagger (Fastest!)
+
+### 3 Steps for APIs
+
+#### Step 1: Install Dependencies
+```bash
+pip3 install requests
+```
+
+#### Step 2: Convert OpenAPI Spec
+```bash
+# From URL
+python3 openapi_to_skill.py \
+  --url https://api.example.com/swagger.json \
+  --name myapi \
+  --description "My API"
+
+# From file
+python3 openapi_to_skill.py \
+  --file swagger.json \
+  --name myapi
+
+# Interactive
+python3 openapi_to_skill.py --interactive
+```
+
+#### Step 3: Package
+```bash
+python3 package_skill.py output/myapi/
+```
+
+**Done!** You have `myapi.zip` with complete API documentation.
+
+**Real Example:**
+```bash
+# Servosity API (317 endpoints)
+python3 openapi_to_skill.py \
+  --url https://api.servosity.com/swagger.json \
+  --name servosity
+
+python3 package_skill.py output/servosity/
+# ✅ 317 endpoints documented in 3 seconds!
+```
+
+---
+
+## 📚 Path 2: Documentation Website
+
+### 4 Steps for Documentation Sites
+
+#### Step 1: Install Dependencies
 
 ```bash
 pip3 install requests beautifulsoup4
 ```
 
-### Step 2: Run the Tool
+#### Step 2: Run the Tool
 
 **Option A: Use a Preset (Easiest)**
 ```bash
@@ -25,7 +85,7 @@ python3 doc_scraper.py --interactive
 python3 doc_scraper.py --name react --url https://react.dev/
 ```
 
-### Step 3: Enhance SKILL.md (Recommended)
+#### Step 3: Enhance SKILL.md (Recommended)
 
 ```bash
 # LOCAL enhancement (no API key, uses Claude Code Max)
@@ -34,7 +94,7 @@ python3 enhance_skill_local.py output/godot/
 
 **This takes 60 seconds and dramatically improves the SKILL.md quality!**
 
-### Step 4: Package the Skill
+#### Step 4: Package the Skill
 
 ```bash
 python3 package_skill.py output/godot/
