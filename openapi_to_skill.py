@@ -186,6 +186,25 @@ class OpenAPIToSkillConverter:
         lines.append(f"**Total Endpoints:** {len(endpoints)}\n")
         lines.append("---\n")
 
+        # Add curl template
+        lines.append("## Request Template\n\n")
+        lines.append("All requests follow this pattern:\n")
+        lines.append("```bash\n")
+        curl_template = ["curl"]
+
+        if self.security.get('type') == 'apiKey':
+            header_name = self.security.get('name', 'Authorization')
+            if header_name == 'Authorization':
+                curl_template.append(f'-H "{header_name}: Token YOUR_TOKEN"')
+            else:
+                curl_template.append(f'-H "{header_name}: YOUR_KEY"')
+
+        curl_template.append(f'"{self.base_url}{{PATH}}"')
+        lines.append(" \\\n  ".join(curl_template) + "\n")
+        lines.append("```\n\n")
+        lines.append("For POST/PUT/PATCH, add: `-X {METHOD} -H \"Content-Type: application/json\" -d '{{...}}'`\n\n")
+        lines.append("---\n")
+
         # Group endpoints by path for better organization
         sorted_endpoints = sorted(endpoints, key=lambda e: (e['path'], e['method']))
 
@@ -239,51 +258,61 @@ class OpenAPIToSkillConverter:
                         else:
                             lines.append(f"- {self._format_parameter(param)}\n")
 
-            # Response
+            # Response (only if has meaningful description)
             responses = operation.get('responses', {})
             if responses:
                 success_response = responses.get('200') or responses.get('201') or responses.get('204')
                 if success_response:
-                    response_desc = success_response.get('description', 'Success')
-                    lines.append(f"**Response:** {response_desc}\n")
+                    response_desc = success_response.get('description', '')
+                    # Only include if response has meaningful description beyond "Success"
+                    if response_desc and response_desc.strip() and response_desc not in ['Success', 'OK', 'success', 'ok']:
+                        lines.append(f"**Response:** {response_desc}\n")
 
-            # Example
-            lines.append("**Example:**\n")
-            lines.append("```bash\n")
-            lines.append(self._generate_curl_example(endpoint) + "\n")
-            lines.append("```\n")
+            # Simplified example - just method and path
+            lines.append(f"**Request:** `{endpoint['method']} {endpoint['path']}`\n")
 
             lines.append("---\n")
 
         return "".join(lines)
 
     def generate_index(self, resources):
-        """Generate index.md with all endpoints"""
+        """Generate index.md with all endpoints in compact table format"""
         lines = []
 
         lines.append(f"# {self.title} - API Reference\n")
         lines.append(f"**Version:** {self.version}\n")
         lines.append(f"**Base URL:** `{self.base_url}`\n")
-        lines.append("---\n")
-
-        lines.append("## Resources\n")
+        lines.append("---\n\n")
 
         total_endpoints = sum(len(endpoints) for endpoints in resources.values())
-        lines.append(f"Total endpoints: **{total_endpoints}**\n\n")
+        lines.append(f"Total: **{total_endpoints} endpoints** across **{len(resources)} resources**\n\n")
 
-        for resource, endpoints in sorted(resources.items()):
+        # Compact table format for all endpoints
+        lines.append("| Method | Endpoint | Resource |\n")
+        lines.append("|--------|----------|----------|\n")
+
+        # Collect and sort all endpoints
+        all_endpoints = []
+        for resource, endpoints in resources.items():
+            for endpoint in endpoints:
+                all_endpoints.append({
+                    'method': endpoint['method'],
+                    'path': endpoint['path'],
+                    'resource': resource,
+                    'summary': endpoint['operation'].get('summary', '')
+                })
+
+        # Sort by path, then method
+        all_endpoints.sort(key=lambda e: (e['path'], e['method']))
+
+        for ep in all_endpoints:
+            resource_file = f"`{ep['resource']}.md`"
+            lines.append(f"| {ep['method']} | `{ep['path']}` | {resource_file} |\n")
+
+        lines.append("\n## Resource Files\n\n")
+        for resource, endpoints in sorted(resources.items(), key=lambda x: len(x[1]), reverse=True):
             resource_title = resource.replace('_', ' ').title()
-            lines.append(f"### {resource_title}\n")
-            lines.append(f"*{len(endpoints)} endpoints* - See `{resource}.md`\n\n")
-
-            # List endpoints
-            for endpoint in sorted(endpoints, key=lambda e: (e['path'], e['method'])):
-                method = endpoint['method']
-                path = endpoint['path']
-                summary = endpoint['operation'].get('summary', '')
-                lines.append(f"- **{method}** `{path}` - {summary}\n")
-
-            lines.append("\n")
+            lines.append(f"- **{resource}.md** - {resource_title} ({len(endpoints)} endpoints)\n")
 
         return "".join(lines)
 
@@ -371,28 +400,33 @@ class OpenAPIToSkillConverter:
         lines.append("### Authentication\n\n")
         lines.append("See `references/authentication.md` for detailed authentication guide.\n\n")
 
+        # Curl template
+        lines.append("### Request Template\n\n")
+        lines.append("All API requests follow this pattern:\n")
+        lines.append("```bash\n")
+
+        curl_template = ["curl"]
         if self.security.get('type') == 'apiKey':
             header_name = self.security.get('name', 'Authorization')
-            lines.append("Quick example:\n")
-            lines.append("```bash\n")
             if header_name == 'Authorization':
-                lines.append(f'curl -H "Authorization: Token YOUR_TOKEN" \\\n')
+                curl_template.append(f'-H "{header_name}: Token YOUR_TOKEN"')
             else:
-                lines.append(f'curl -H "{header_name}: YOUR_KEY" \\\n')
-            lines.append(f'  "{self.base_url}/endpoint/"\n')
-            lines.append("```\n\n")
+                curl_template.append(f'-H "{header_name}: YOUR_KEY"')
 
-        # Reference files
+        curl_template.append(f'"{self.base_url}{{PATH}}"')
+        lines.append(" \\\n  ".join(curl_template) + "\n")
+        lines.append("```\n\n")
+        lines.append("For POST/PUT/PATCH requests, add:\n")
+        lines.append("```bash\n")
+        lines.append("-X {METHOD} -H \"Content-Type: application/json\" -d '{\"key\": \"value\"}'\n")
+        lines.append("```\n\n")
+
+        # Simplified reference files section
         lines.append("## Reference Files\n\n")
-        lines.append("This skill includes comprehensive API documentation in `references/`:\n\n")
-        lines.append("- **index.md** - Complete list of all endpoints\n")
-        lines.append("- **authentication.md** - Authentication guide\n")
-
-        for resource in sorted(resources.keys()):
-            resource_title = resource.replace('_', ' ').title()
-            lines.append(f"- **{resource}.md** - {resource_title} operations\n")
-
-        lines.append("\n")
+        lines.append("Comprehensive API documentation organized by resource:\n\n")
+        lines.append("- **`references/index.md`** - Complete endpoint listing\n")
+        lines.append("- **`references/authentication.md`** - Authentication details\n")
+        lines.append(f"- **`references/{'{resource}'}.md`** - Resource-specific operations ({len(resources)} files)\n\n")
 
         # Working with this skill
         lines.append("## Working with This Skill\n\n")
